@@ -57,6 +57,10 @@ function WhatIf({ pool, index, people, meId }: PoolContext) {
     [preset, games, manual],
   );
   const result = useMemo(() => simulate(pool, { week, scenario }), [pool, week, scenario]);
+  const weekScores = useMemo(
+    () => new Map(result.weekly.map((r) => [r.entryId, r.score])),
+    [result],
+  );
   const myPicks = index.picksByEntry.get(meId);
   const hiddenGames = games.filter((g) => !isLocked(g, index)).length;
 
@@ -106,18 +110,22 @@ function WhatIf({ pool, index, people, meId }: PoolContext) {
 
   // Positions for the animated leaderboard. Collapsed: top five, then you if
   // you're lower. Expanded: everyone.
-  const rows = mode === "season" ? result.season : result.weekly;
+  const season = mode === "season";
+  const rows = season ? result.season : result.weekly;
+  // Season rows carry a second line with this week's what-if points.
+  const rowH = season ? ROW + 6 : ROW;
   const order = rows.map((r) => r.entryId);
   const mine = rows.find((r) => r.entryId === meId)!;
   const myPos = order.indexOf(meId);
   const total = order.length;
   const canExpand = total > TOP + (myPos >= TOP ? 1 : 0);
   const open = expanded && canExpand;
-  const collapsedHeight = (myPos >= TOP ? TOP + 1 : TOP) * ROW + (myPos >= TOP ? 10 : 0);
-  const height = open ? total * ROW : collapsedHeight;
+  const collapsedHeight = (myPos >= TOP ? TOP + 1 : TOP) * rowH + (myPos >= TOP ? 10 : 0);
+  const height = open ? total * rowH : collapsedHeight;
   const toggle = () => canExpand && setExpanded((v) => !v);
-  const title = mode === "season" ? `Season standings · thru Wk ${week}` : `Week ${week} standings`;
-  const col = mode === "season" ? "w-12" : "w-10";
+  const title = season ? `Season standings thru week ${week}` : `Week ${week} standings`;
+  const col = season ? "w-14" : "w-10";
+  const fmt = (n: number) => n.toLocaleString("en-US");
 
   return (
     <>
@@ -133,96 +141,107 @@ function WhatIf({ pool, index, people, meId }: PoolContext) {
         <Chip active={preset === "mine"} onClick={() => applyPreset("mine")}>My picks win</Chip>
       </div>
 
-      <div className="px-5 pb-2 pt-1">
-        <ViewTabs value={mode} onChange={setMode} label="What-if standings view" />
-      </div>
-
-      <section
-        className={`card mx-4 p-3 ${canExpand ? "cursor-pointer" : ""}`}
-        onClick={toggle}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            toggle();
-          }
-        }}
-        role={canExpand ? "button" : undefined}
-        tabIndex={canExpand ? 0 : undefined}
-        aria-expanded={canExpand ? open : undefined}
-        aria-label={canExpand ? `${title}. ${open ? "Show fewer" : "Show everyone"}` : undefined}
-      >
-        <div className="flex items-baseline justify-between px-1 pb-2">
-          <span className="text-[15px] font-bold">{title}</span>
+      <section className="card mx-4 p-3" aria-label={title}>
+        <div className="flex items-center justify-between gap-2 px-1 pb-2">
+          <ViewTabs
+            value={mode}
+            onChange={setMode}
+            label="What-if standings view"
+            variant="segmented"
+            weekLabel={`Week ${week}`}
+          />
           <span className="text-[13px] font-semibold text-accent">
-            You: {ordinal(mine.rank)} · {mine.score}
+            You: {ordinal(mine.rank)} · {fmt(mine.score)}
           </span>
         </div>
-        <div className="flex items-center gap-2.5 px-1.5 pb-1 text-[11px] font-semibold uppercase tracking-wide text-faint">
-          <span className="flex-1" />
-          <span className={`${col} text-right`}>Pts</span>
-          <span className={`${col} text-right`}>Max</span>
-        </div>
-        <motion.div
-          className="relative overflow-hidden"
-          initial={false}
-          animate={{ height }}
-          transition={{ type: "spring", stiffness: 300, damping: 32 }}
+        <div
+          className={canExpand ? "cursor-pointer" : undefined}
+          onClick={toggle}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              toggle();
+            }
+          }}
+          role={canExpand ? "button" : undefined}
+          tabIndex={canExpand ? 0 : undefined}
+          aria-expanded={canExpand ? open : undefined}
+          aria-label={canExpand ? `${title}. ${open ? "Show fewer" : "Show everyone"}` : undefined}
         >
-          {rows.map((r, pos) => {
-            const me = r.entryId === meId;
-            const show = open || pos < TOP || me;
-            const top = open
-              ? pos * ROW
-              : pos < TOP
-                ? pos * ROW
-                : me
-                  ? TOP * ROW + 10
-                  : (TOP + 1) * ROW + 20;
-            const delta = r.prevRank - r.rank;
-            const person = people.get(r.entryId);
-            return (
-              <motion.div
-                key={r.entryId}
-                className={`absolute inset-x-0 flex items-center gap-2.5 rounded-xl px-1.5 ${me ? "bg-accent-soft" : ""}`}
-                style={{ height: ROW - 4 }}
-                initial={false}
-                animate={{ top, opacity: show ? 1 : 0 }}
-                transition={{ type: "spring", stiffness: 300, damping: 26 }}
-                aria-hidden={!show}
-              >
-                <span className="w-6 text-center text-sm font-bold text-muted">{r.rank}</span>
-                <Avatar person={person ?? null} me={me} size={28} />
-                <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">
-                  {me ? "You" : person?.name}
-                </span>
-                <span className={`w-8 text-right text-[13px] font-bold ${delta > 0 ? "text-win" : "text-loss"}`}>
-                  {delta > 0 ? `↑${delta}` : delta < 0 ? `↓${-delta}` : ""}
-                </span>
-                <span className={`${col} text-right text-base font-bold tabular-nums`}>{r.score}</span>
-                <span className={`${col} text-right text-sm font-semibold tabular-nums text-faint`}>
-                  {r.possiblePointsMax}
-                </span>
-              </motion.div>
-            );
-          })}
-        </motion.div>
-        {canExpand ? (
-          <div className="flex items-center justify-center gap-1 pt-1.5 text-[13px] font-semibold text-muted">
-            {open ? "Show less" : `Show all ${total}`}
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.4"
-              aria-hidden="true"
-              className={`transition-transform duration-200 ${open ? "rotate-180" : ""}`}
-            >
-              <path d="m6 9 6 6 6-6" />
-            </svg>
+          <div className="flex items-center gap-2.5 px-1.5 pb-1 text-[11px] font-semibold uppercase tracking-wide text-faint">
+            <span className="flex-1" />
+            <span className={`${col} text-right`}>Pts</span>
+            <span className={`${col} text-right`}>Max</span>
           </div>
-        ) : null}
+          <motion.div
+            className="relative overflow-hidden"
+            initial={false}
+            animate={{ height }}
+            transition={{ type: "spring", stiffness: 300, damping: 32 }}
+          >
+            {rows.map((r, pos) => {
+              const me = r.entryId === meId;
+              const show = open || pos < TOP || me;
+              const top = open
+                ? pos * rowH
+                : pos < TOP
+                  ? pos * rowH
+                  : me
+                    ? TOP * rowH + 10
+                    : (TOP + 1) * rowH + 20;
+              const delta = r.prevRank - r.rank;
+              const person = people.get(r.entryId);
+              return (
+                <motion.div
+                  key={r.entryId}
+                  className={`absolute inset-x-0 flex items-center gap-2.5 rounded-xl px-1.5 ${me ? "bg-accent-soft" : ""}`}
+                  style={{ height: rowH - 4 }}
+                  initial={false}
+                  animate={{ top, opacity: show ? 1 : 0 }}
+                  transition={{ type: "spring", stiffness: 300, damping: 26 }}
+                  aria-hidden={!show}
+                >
+                  <span className="w-6 text-center text-sm font-bold text-muted">{r.rank}</span>
+                  <Avatar person={person ?? null} me={me} size={28} />
+                  <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">
+                    {me ? "You" : person?.name}
+                  </span>
+                  <span className={`w-8 text-right text-[13px] font-bold ${delta > 0 ? "text-win" : "text-loss"}`}>
+                    {delta > 0 ? `↑${delta}` : delta < 0 ? `↓${-delta}` : ""}
+                  </span>
+                  <span className={`${col} flex flex-col items-end leading-tight`}>
+                    <span className="text-base font-bold tabular-nums">{fmt(r.score)}</span>
+                    {season ? (
+                      <span className="text-[11px] font-semibold tabular-nums text-faint">
+                        +{weekScores.get(r.entryId) ?? 0} wk
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className={`${col} text-right text-sm font-semibold tabular-nums text-faint`}>
+                    {fmt(r.possiblePointsMax)}
+                  </span>
+                </motion.div>
+              );
+            })}
+          </motion.div>
+          {canExpand ? (
+            <div className="flex items-center justify-center gap-1 pt-1.5 text-[13px] font-semibold text-muted">
+              {open ? "Show less" : `Show all ${total}`}
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.4"
+                aria-hidden="true"
+                className={`transition-transform duration-200 ${open ? "rotate-180" : ""}`}
+              >
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </div>
+          ) : null}
+        </div>
       </section>
 
       <RootFor index={index} week={week} meId={meId} games={games} />

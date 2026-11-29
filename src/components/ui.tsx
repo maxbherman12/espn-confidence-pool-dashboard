@@ -224,32 +224,48 @@ export function Chip({
 
 export type StandingsMode = "week" | "season";
 
-/** The "This week / Season" pill toggle shared by the standings views. */
+/**
+ * The week / season toggle shared by the standings views. "pill" sits on the
+ * page background; "segmented" is the compact version that lives inside a card.
+ */
 export function ViewTabs({
   value,
   onChange,
   label,
+  variant = "pill",
+  weekLabel = "This week",
 }: {
   value: StandingsMode;
   onChange: (mode: StandingsMode) => void;
   label: string;
+  variant?: "pill" | "segmented";
+  weekLabel?: string;
 }) {
+  const segmented = variant === "segmented";
   return (
-    <div role="tablist" aria-label={label} className="flex rounded-full bg-card p-1 shadow-[var(--shadow)]">
-      {(["week", "season"] as const).map((m) => (
-        <button
-          key={m}
-          type="button"
-          role="tab"
-          aria-selected={value === m}
-          onClick={() => onChange(m)}
-          className={`min-h-9 rounded-full px-3.5 text-[13px] font-semibold transition-colors ${
-            value === m ? "bg-ink text-bg" : "text-muted"
-          }`}
-        >
-          {m === "season" ? "Season" : "This week"}
-        </button>
-      ))}
+    <div
+      role="tablist"
+      aria-label={label}
+      className={`flex rounded-full ${segmented ? "bg-soft p-[3px]" : "bg-card p-1 shadow-[var(--shadow)]"}`}
+    >
+      {(["week", "season"] as const).map((m) => {
+        const on = value === m;
+        const look = segmented
+          ? `min-h-8 px-3 ${on ? "bg-card font-bold text-ink shadow-[0_1px_3px_rgb(0_0_0/0.12)]" : "font-semibold text-muted"}`
+          : `min-h-9 px-3.5 font-semibold ${on ? "bg-ink text-bg" : "text-muted"}`;
+        return (
+          <button
+            key={m}
+            type="button"
+            role="tab"
+            aria-selected={on}
+            onClick={() => onChange(m)}
+            className={`rounded-full text-[13px] transition-all duration-200 ${look}`}
+          >
+            {m === "season" ? "Season" : weekLabel}
+          </button>
+        );
+      })}
     </div>
   );
 }
