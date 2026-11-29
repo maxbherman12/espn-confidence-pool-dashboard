@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { LockIcon } from "@/components/games/GameCard";
 import { shortTeam } from "@/components/games/gameView";
 import { PoolScreen, type PoolContext } from "@/components/PoolScreen";
-import { Avatar, Chip, PageHeader, WeekPicker, ordinal } from "@/components/ui";
+import { Avatar, Chip, PageHeader, ViewTabs, WeekPicker, ordinal, type StandingsMode } from "@/components/ui";
 import type { PoolIndex } from "@/lib/pool/aggregate";
 import { isLocked } from "@/lib/pool/possible";
 import { rootingGuide } from "@/lib/pool/rooting";
@@ -47,6 +47,7 @@ function WhatIf({ pool, index, people, meId }: PoolContext) {
   const [manual, setScenario] = useState<Scenario>({});
   const [preset, setPreset] = useState<Preset>("actual");
   const [expanded, setExpanded] = useState(false);
+  const [mode, setMode] = useState<StandingsMode>("week");
 
   const games = useMemo(() => index.gamesByWeek.get(week) ?? [], [index, week]);
   // "Current leaders" follows live scores as they refresh instead of freezing
@@ -105,8 +106,9 @@ function WhatIf({ pool, index, people, meId }: PoolContext) {
 
   // Positions for the animated leaderboard. Collapsed: top five, then you if
   // you're lower. Expanded: everyone.
-  const order = result.weekly.map((r) => r.entryId);
-  const mine = result.weekly.find((r) => r.entryId === meId)!;
+  const rows = mode === "season" ? result.season : result.weekly;
+  const order = rows.map((r) => r.entryId);
+  const mine = rows.find((r) => r.entryId === meId)!;
   const myPos = order.indexOf(meId);
   const total = order.length;
   const canExpand = total > TOP + (myPos >= TOP ? 1 : 0);
@@ -114,6 +116,8 @@ function WhatIf({ pool, index, people, meId }: PoolContext) {
   const collapsedHeight = (myPos >= TOP ? TOP + 1 : TOP) * ROW + (myPos >= TOP ? 10 : 0);
   const height = open ? total * ROW : collapsedHeight;
   const toggle = () => canExpand && setExpanded((v) => !v);
+  const title = mode === "season" ? `Season standings · thru Wk ${week}` : `Week ${week} standings`;
+  const col = mode === "season" ? "w-12" : "w-10";
 
   return (
     <>
@@ -129,6 +133,10 @@ function WhatIf({ pool, index, people, meId }: PoolContext) {
         <Chip active={preset === "mine"} onClick={() => applyPreset("mine")}>My picks win</Chip>
       </div>
 
+      <div className="px-5 pb-2 pt-1">
+        <ViewTabs value={mode} onChange={setMode} label="What-if standings view" />
+      </div>
+
       <section
         className={`card mx-4 p-3 ${canExpand ? "cursor-pointer" : ""}`}
         onClick={toggle}
@@ -141,18 +149,18 @@ function WhatIf({ pool, index, people, meId }: PoolContext) {
         role={canExpand ? "button" : undefined}
         tabIndex={canExpand ? 0 : undefined}
         aria-expanded={canExpand ? open : undefined}
-        aria-label={canExpand ? `Week ${week} standings. ${open ? "Show fewer" : "Show everyone"}` : undefined}
+        aria-label={canExpand ? `${title}. ${open ? "Show fewer" : "Show everyone"}` : undefined}
       >
         <div className="flex items-baseline justify-between px-1 pb-2">
-          <span className="text-[15px] font-bold">Week {week} standings</span>
+          <span className="text-[15px] font-bold">{title}</span>
           <span className="text-[13px] font-semibold text-accent">
             You: {ordinal(mine.rank)} · {mine.score}
           </span>
         </div>
         <div className="flex items-center gap-2.5 px-1.5 pb-1 text-[11px] font-semibold uppercase tracking-wide text-faint">
           <span className="flex-1" />
-          <span className="w-10 text-right">Pts</span>
-          <span className="w-10 text-right">Max</span>
+          <span className={`${col} text-right`}>Pts</span>
+          <span className={`${col} text-right`}>Max</span>
         </div>
         <motion.div
           className="relative overflow-hidden"
@@ -160,7 +168,7 @@ function WhatIf({ pool, index, people, meId }: PoolContext) {
           animate={{ height }}
           transition={{ type: "spring", stiffness: 300, damping: 32 }}
         >
-          {result.weekly.map((r, pos) => {
+          {rows.map((r, pos) => {
             const me = r.entryId === meId;
             const show = open || pos < TOP || me;
             const top = open
@@ -190,8 +198,8 @@ function WhatIf({ pool, index, people, meId }: PoolContext) {
                 <span className={`w-8 text-right text-[13px] font-bold ${delta > 0 ? "text-win" : "text-loss"}`}>
                   {delta > 0 ? `↑${delta}` : delta < 0 ? `↓${-delta}` : ""}
                 </span>
-                <span className="w-10 text-right text-base font-bold tabular-nums">{r.score}</span>
-                <span className="w-10 text-right text-sm font-semibold tabular-nums text-faint">
+                <span className={`${col} text-right text-base font-bold tabular-nums`}>{r.score}</span>
+                <span className={`${col} text-right text-sm font-semibold tabular-nums text-faint`}>
                   {r.possiblePointsMax}
                 </span>
               </motion.div>

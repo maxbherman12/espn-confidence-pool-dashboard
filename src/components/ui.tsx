@@ -222,6 +222,38 @@ export function Chip({
   );
 }
 
+export type StandingsMode = "week" | "season";
+
+/** The "This week / Season" pill toggle shared by the standings views. */
+export function ViewTabs({
+  value,
+  onChange,
+  label,
+}: {
+  value: StandingsMode;
+  onChange: (mode: StandingsMode) => void;
+  label: string;
+}) {
+  return (
+    <div role="tablist" aria-label={label} className="flex rounded-full bg-card p-1 shadow-[var(--shadow)]">
+      {(["week", "season"] as const).map((m) => (
+        <button
+          key={m}
+          type="button"
+          role="tab"
+          aria-selected={value === m}
+          onClick={() => onChange(m)}
+          className={`min-h-9 rounded-full px-3.5 text-[13px] font-semibold transition-colors ${
+            value === m ? "bg-ink text-bg" : "text-muted"
+          }`}
+        >
+          {m === "season" ? "Season" : "This week"}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /* ------------------------------------------------------------------ *
  * Numbers
  * ------------------------------------------------------------------ */

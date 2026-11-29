@@ -220,6 +220,16 @@ describe("confidence scoring engine (live ESPN data)", () => {
     }
   });
 
+  it("shows no season movement for an unchanged past week", () => {
+    const pastWeek = pool.meta.currentWeek - 1;
+    if (pastWeek < 1) return;
+    const result = simulate(pool, { week: pastWeek, scenario: {} });
+    for (const row of result.season) {
+      expect(row.prevRank).toBe(row.rank);
+      expect(row.prevScore).toBe(row.score);
+    }
+  });
+
   it("keeps season totals monotonic when the simulated week is the current one", () => {
     const week = pool.meta.currentWeek;
     const base = scoreSeasonAll(index, week, resolveWinners(week, index, baselineScenario(index)));
