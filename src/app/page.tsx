@@ -4,7 +4,7 @@ import { motion } from "motion/react";
 import { useMemo, useState, type ReactNode } from "react";
 import { EntrySheet } from "@/components/EntrySheet";
 import { PoolScreen, type PoolContext } from "@/components/PoolScreen";
-import { AnimatedNumber, Avatar, PageHeader, WeekPicker, ordinal } from "@/components/ui";
+import { AnimatedNumber, Avatar, PageHeader, ViewTabs, WeekPicker, ordinal, type StandingsMode } from "@/components/ui";
 import type { Person } from "@/lib/name";
 import { openGames, standings, type StandingRow } from "@/lib/pool/standings";
 
@@ -14,7 +14,7 @@ export default function StandingsPage() {
 
 function Standings({ pool, index, people, meId, switchMe }: PoolContext) {
   const [week, setWeek] = useState(pool.meta.currentWeek);
-  const [mode, setMode] = useState<"season" | "week">("week");
+  const [mode, setMode] = useState<StandingsMode>("week");
   const rows = useMemo(() => standings(pool, index, week, mode), [pool, index, week, mode]);
   // The card follows the selected tab: season place or this week's place.
   const me = rows.find((r) => r.entryId === meId)!;
@@ -39,21 +39,7 @@ function Standings({ pool, index, people, meId, switchMe }: PoolContext) {
       />
 
       <div className="flex items-center justify-between gap-2 px-5 pb-2 pt-1">
-        <div role="tablist" aria-label="Standings view" className="flex rounded-full bg-card p-1 shadow-[var(--shadow)]">
-          {(["week", "season"] as const).map((m) => (
-            <button
-              key={m}
-              role="tab"
-              aria-selected={mode === m}
-              onClick={() => setMode(m)}
-              className={`min-h-9 rounded-full px-3.5 text-[13px] font-semibold transition-colors ${
-                mode === m ? "bg-ink text-bg" : "text-muted"
-              }`}
-            >
-              {m === "season" ? "Season" : "This week"}
-            </button>
-          ))}
-        </div>
+        <ViewTabs value={mode} onChange={setMode} label="Standings view" />
         {mode === "week" ? <Legend /> : null}
       </div>
 

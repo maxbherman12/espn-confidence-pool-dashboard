@@ -278,8 +278,11 @@ export function simulate(
   const prevWeeklyScores = new Map(
     pool.entries.map((e) => [e.entryId, e.espn.byWeek[String(week)]?.score ?? 0]),
   );
+  // Season baseline is the actual total through the simulated week, not ESPN's
+  // overall score, so a past week with no flips shows no movement.
+  const actualSeason = scoreSeasonAll(index, week, resolveWinners(week, index, {}));
   const prevSeasonScores = new Map(
-    pool.entries.map((e) => [e.entryId, e.espn.overallScore]),
+    pool.entries.map((e) => [e.entryId, actualSeason[e.entryId] ?? 0]),
   );
 
   const rankFrom = (scores: Map<string, number>) => {
